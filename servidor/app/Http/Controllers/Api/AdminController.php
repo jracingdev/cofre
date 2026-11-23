@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Excecoes\PedidoInvalido;
 use App\Http\Controllers\Controller;
 use App\Servicos\Admin;
+use App\Servicos\Assinaturas;
 use App\Servicos\Auditor;
 use App\Servicos\Convites;
 use App\Servicos\Planos;
@@ -23,6 +24,7 @@ final class AdminController extends Controller
         private readonly Planos $planos,
         private readonly Convites $convites,
         private readonly Auditor $auditor,
+        private readonly Assinaturas $assinaturas,
     ) {}
 
     public function entrar(Request $pedido): JsonResponse
@@ -120,6 +122,72 @@ final class AdminController extends Controller
         $this->auditor->registrar($id, 'admin.bloqueio', $pedido->boolean('bloquear') ? 'sim' : 'nao', $pedido);
 
         return response()->json(['situacao' => $this->planos->situacao($id)]);
+    }
+
+    public function planos(): JsonResponse
+    {
+        return response()->json(['planos' => $this->planos->listar()]);
+    }
+
+    public function criarPlano(Request $pedido): JsonResponse
+    {
+        $plano = $this->planos->gravar($pedido->all());
+        $this->auditor->registrar(null, 'admin.plano', 'criado', $pedido);
+
+        return response()->json($plano, 201);
+    }
+
+    public function editarPlano(Request $pedido, string $id): JsonResponse
+    {
+        $plano = $this->planos->gravar($pedido->all(), $id);
+        $this->auditor->registrar(null, 'admin.plano', 'editado', $pedido);
+
+        return response()->json($plano);
+    }
+
+    public function desativarPlano(Request $pedido, string $id): JsonResponse
+    {
+        $this->planos->desativar($id);
+        $this->auditor->registrar(null, 'admin.plano', 'desativado', $pedido);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function apagarPlano(Request $pedido, string $id): JsonResponse
+    {
+        $this->planos->apagar($id);
+        $this->auditor->registrar(null, 'admin.plano', 'apagado', $pedido);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function cobrancas(): JsonResponse
+    {
+        return response()->json($this->assinaturas->painel());
+    }
+
+    public function criarCobranca(Request $pedido): JsonResponse
+    {
+        $criada = $this->assinaturas->criar($pedido->all());
+        $this->auditor->registrar(null, 'admin.assinatura', 'criada', $pedido);
+
+        return response()->json($criada, 201);
+    }
+
+    public function cancelarCobranca(Request $pedido, string $id): JsonResponse
+    {
+        $this->assinaturas->cancelar($id);
+        $this->auditor->registrar(null, 'admin.assinatura', 'cancelada', $pedido);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function reenviarLink(Request $pedido, string $id): JsonResponse
+    {
+        $link = $this->assinaturas->reenviar($id);
+        $this->auditor->registrar(null, 'admin.cobranca', 'link', $pedido);
+
+        return response()->json(['link' => $link]);
     }
 
     private function cofre(string $id): string

@@ -45,4 +45,8 @@ return [
     'responsavel' => (string) env('BROQUEL_RESPONSAVEL', 'jracing.dev.br'),
     'contato' => (string) env('BROQUEL_CONTATO', 'privacidade@jracing.dev.br'),
     'cobranca_segredo' => (string) env('BROQUEL_COBRANCA_SEGREDO', ''),
+    // Asaas. A chave fica só no ambiente. Vazio desliga a criação de assinatura; o painel segue no ar.
+    'asaas_api_key' => (string) env('ASAAS_API_KEY', ''),
+    'asaas_ambiente' => env('ASAAS_AMBIENTE', 'sandbox') === 'producao' ? 'producao' : 'sandbox',
+    'asaas_webhook_token' => (string) env('ASAAS_WEBHOOK_TOKEN', ''),
 ];

@@ -49,8 +49,10 @@ Route::middleware('conta')->group(function () {
     Route::post('/conta/sair', [ContaController::class, 'sair']);
 });
 
-// Gateway de pagamento. Desligado enquanto BROQUEL_COBRANCA_SEGREDO estiver vazio.
+// Gateway de pagamento. O formato neutro fica desligado sem BROQUEL_COBRANCA_SEGREDO.
+// O webhook do Asaas autentica pelo asaas-access-token e traduz para esse formato.
 Route::post('/cobranca/webhook', [CobrancaController::class, 'webhook']);
+Route::post('/cobranca/asaas', [CobrancaController::class, 'asaas']);
 
 // Painel administrativo. A entrada é um link gerado por `php artisan broquel:admin` no servidor.
 Route::post('/admin/entrar', [AdminController::class, 'entrar'])->middleware('throttle:auth');
@@ -63,4 +65,13 @@ Route::middleware('admin')->prefix('admin')->group(function () {
     Route::delete('/convites/{id}', [AdminController::class, 'encerrarConvite'])->whereNumber('id');
     Route::put('/cofres/{id}/plano', [AdminController::class, 'plano']);
     Route::put('/cofres/{id}/bloqueio', [AdminController::class, 'bloqueio']);
+    Route::get('/planos', [AdminController::class, 'planos']);
+    Route::post('/planos', [AdminController::class, 'criarPlano']);
+    Route::put('/planos/{id}', [AdminController::class, 'editarPlano']);
+    Route::post('/planos/{id}/desativar', [AdminController::class, 'desativarPlano']);
+    Route::delete('/planos/{id}', [AdminController::class, 'apagarPlano']);
+    Route::get('/cobrancas', [AdminController::class, 'cobrancas']);
+    Route::post('/cobrancas', [AdminController::class, 'criarCobranca']);
+    Route::post('/cobrancas/{id}/cancelar', [AdminController::class, 'cancelarCobranca']);
+    Route::post('/cobrancas/{id}/link', [AdminController::class, 'reenviarLink']);
 });

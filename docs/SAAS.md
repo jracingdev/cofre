@@ -37,7 +37,46 @@ php artisan broquel:admin-credencial dono@exemplo.com
 
 O comando pede a senha duas vezes, mostra o segredo TOTP (32 caracteres, 160 bits) e a URI `otpauth` uma vez, e só grava depois de um código válido. Segredos antigos, maiores, continuam sendo aceitos. Se perder o celular do autenticador, rode o comando de novo.
 
-O link de recuperação continua: `php artisan broquel:admin` mostra `https://.../admin#t=...`, válido por 10 minutos e uma vez só. No painel dá para ver cofres, contas, uso e planos, gerar e encerrar convites, mudar plano e validade e pôr um cofre em somente leitura.
+O link de recuperação continua: `php artisan broquel:admin` mostra `https://.../admin#t=...`, válido por 10 minutos e uma vez só. No painel dá para ver cofres, contas, uso e planos, criar e editar planos, gerar e encerrar convites, mudar plano e validade, pôr um cofre em somente leitura e cuidar da cobrança no Asaas.
+
+## Planos
+
+Cada plano tem identificador, nome, preço mensal, preço anual (opcional), limites de itens, bytes e aparelhos, e se é público. Vazio no limite significa ilimitado. Plano em uso (cofre, convite ou assinatura) não é apagado: só desativado. `ilimitado`, `gratis` e `completo` não são apagados. Desativar não tira o plano de quem já está nele.
+
+## Asaas
+
+O Broquel cria o cliente e a assinatura na API v3. A forma de pagamento é `UNDEFINED`: a pessoa escolhe PIX, boleto ou cartão na fatura do Asaas. Nenhum dado de cartão passa pelo Broquel. Sem `ASAAS_API_KEY`, o painel avisa e o resto continua funcionando.
+
+Pagamento confirmado (`PAYMENT_RECEIVED` ou `PAYMENT_CONFIRMED`) define o plano e a validade até o próximo ciclo. Atraso (`PAYMENT_OVERDUE`) não apaga nada: depois de `BROQUEL_CARENCIA_DIAS` o cofre fica somente leitura. Cancelar a assinatura também não corta na hora. O mesmo `id` de evento do Asaas só vale uma vez. `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` do mesmo pagamento não somam dois períodos.
+
+### Onde pegar a chave
+
+1. Entre em [https://www.asaas.com](https://www.asaas.com) (produção) ou [https://sandbox.asaas.com](https://sandbox.asaas.com) (testes).
+2. Menu do usuário, Integrações, API. Gere uma chave de API. Ela começa com `$`.
+3. No `.env` do servidor:
+
+```
+ASAAS_API_KEY=$aact_...
+ASAAS_AMBIENTE=sandbox
+ASAAS_WEBHOOK_TOKEN=um-token-seu-com-pelo-menos-32-caracteres
+```
+
+`ASAAS_AMBIENTE=producao` aponta para `https://api.asaas.com/v3`. Qualquer outro valor, inclusive `sandbox`, usa `https://api-sandbox.asaas.com/v3`. O token do webhook é seu, não a chave da API, e não pode ter espaço.
+
+Depois: `php artisan config:cache`.
+
+### Webhook no painel do Asaas
+
+1. Integrações, Webhooks, novo webhook.
+2. URL: `https://broquel.jracing.dev.br/v1/cobranca/asaas`
+3. Token de autenticação: o mesmo valor de `ASAAS_WEBHOOK_TOKEN`. O Asaas manda esse valor no cabeçalho `asaas-access-token`.
+4. Versão da API: 3. Envio: sequencial.
+5. Marque estes eventos:
+   - Cobranças: `PAYMENT_CREATED`, `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_DELETED`
+   - Assinaturas: `SUBSCRIPTION_INACTIVATED`, `SUBSCRIPTION_DELETED`
+6. Se `BROQUEL_IPS` estiver preenchido, inclua os IPs de saída do Asaas, senão o webhook é recusado antes do token.
+
+No painel do Broquel, em Cobranças, escolha a conta, o plano e o ciclo e crie a assinatura. O link que aparecer é a fatura do Asaas. "Reenviar link" busca de novo essa URL (o Asaas não tem um reenvio de e-mail separado para cobrança de assinatura). Cancelar chama `DELETE /v3/subscriptions/{id}`.
 
 ## Administração (no servidor)
 
@@ -87,5 +126,4 @@ O link mágico usa `APP_URL` e o e-mail configurado em `MAIL_*`. Sem SMTP config
 
 ## Ainda falta
 
-- Escolher o gateway e escrever o adaptador do webhook.
 - Revisão jurídica dos termos e da política, e CNPJ do responsável.

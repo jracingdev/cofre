@@ -213,6 +213,7 @@ final class Admin
             'planos' => DB::table('planos')->orderBy('preco_centavos')->get()->map(fn ($p) => [
                 'id' => $p->id, 'nome' => $p->nome, 'max_itens' => $p->max_itens,
                 'max_bytes' => $p->max_bytes, 'max_aparelhos' => $p->max_aparelhos,
+                'ativo' => (bool) ($p->ativo ?? true),
             ])->all(),
         ];
     }
