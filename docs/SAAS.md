@@ -25,11 +25,25 @@ A camada SaaS fica ao lado do cofre. Nenhuma tabela antiga mudou, o formato do c
 
 ## Painel /admin
 
-No servidor, dentro de `servidor/`, rode `php artisan broquel:admin`. Ele mostra um link `https://.../admin#t=...` que vale 10 minutos e uma vez só; a sessão do painel dura 30 minutos e fica só na aba. Não existe senha de admin na internet: entrar exige acesso ao VPS. No painel dá para ver cofres, contas, uso e planos, gerar e encerrar convites, mudar plano e validade e pôr um cofre em somente leitura.
+A entrada normal é em `/admin`: usuário (ou e-mail), senha e código TOTP. A senha fica em Argon2id. O segredo TOTP fica cifrado com a `APP_KEY`, no mesmo esquema do segundo fator dos cofres, e não abre nenhum cofre. O painel continua vendo só contagens, planos e e-mails de conta.
+
+Cinco erros seguidos, de senha ou de código, bloqueiam aquele endereço e aquele usuário por 15 minutos. A mensagem de senha errada é a mesma se o usuário não existir. A sessão dura 30 minutos, num cookie `HttpOnly` e `SameSite=Strict` (e `Secure` em HTTPS). Os pedidos que mudam algo exigem o token CSRF que a própria página entrega. A auditoria registra `admin.entrou` e `admin.falha`, sem senha e sem blob.
+
+Para criar ou trocar a credencial, no servidor, dentro de `servidor/`:
+
+```sh
+php artisan broquel:admin-credencial dono@exemplo.com
+```
+
+O comando pede a senha duas vezes, mostra o segredo TOTP uma vez e só grava depois de um código válido. Se perder o celular do autenticador, rode o comando de novo.
+
+O link de recuperação continua: `php artisan broquel:admin` mostra `https://.../admin#t=...`, válido por 10 minutos e uma vez só. No painel dá para ver cofres, contas, uso e planos, gerar e encerrar convites, mudar plano e validade e pôr um cofre em somente leitura.
 
 ## Administração (no servidor)
 
 ```sh
+php artisan broquel:admin-credencial dono@exemplo.com   # usuário, senha e TOTP do painel
+php artisan broquel:admin                                 # link de recuperação, 10 minutos, uma vez
 php artisan broquel:convite --plano=completo --usos=1 --dias=30 --obs="amigo"
 php artisan broquel:planos
 php artisan broquel:cofres

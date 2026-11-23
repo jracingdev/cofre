@@ -50,6 +50,9 @@ final class AdminTest extends TestCase
         $this->travel(11)->minutes();
         $this->postJson('/v1/admin/entrar', ['token' => substr($velho, strpos($velho, '#t=') + 3)])->assertStatus(401);
 
-        $this->get('/admin')->assertOk()->assertSee('/painel/admin.js', false)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/admin')->assertOk()
+            ->assertSee('/painel/admin.js', false)
+            ->assertSee('id="formEntrar"', false)
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Excecoes\PedidoInvalido;
 use App\Servicos\Admin;
 use App\Servicos\Convites;
 use App\Servicos\Exclusao;
@@ -60,7 +61,36 @@ Artisan::command('broquel:excluir-contas', function (Exclusao $exclusao) {
 Artisan::command('broquel:admin', function (Admin $admin) {
     $this->info($admin->novoLink());
     $this->line('Abra no navegador em até '.Admin::LINK_MINUTOS.' minutos. O link vale uma vez; a sessão dura '.Admin::SESSAO_MINUTOS.' minutos.');
-})->purpose('Gera o link de entrada no painel /admin');
+    $this->line('A entrada normal do painel é usuário, senha e código TOTP. Este link é a recuperação.');
+})->purpose('Gera o link de recuperação do painel /admin');
+
+Artisan::command('broquel:admin-credencial {usuario} {--senha=} {--segredo=} {--codigo=}', function (Admin $admin) {
+    $usuario = (string) $this->argument('usuario');
+    $senha = (string) ($this->option('senha') ?: $this->secret('Senha (mínimo 12 caracteres)'));
+    $confirma = $this->option('senha') ? $senha : (string) $this->secret('Repita a senha');
+    if (! hash_equals($senha, $confirma)) {
+        $this->error('As senhas não conferem.');
+
+        return 1;
+    }
+    $segredo = (string) ($this->option('segredo') ?: $admin->gerarSegredoTotp());
+    $this->newLine();
+    $this->line('Segredo TOTP (guarde no aplicativo autenticador; ele não aparece de novo):');
+    $this->info($segredo);
+    $this->line($admin->uriTotp($usuario, $segredo));
+    $this->newLine();
+    $codigo = (string) ($this->option('codigo') ?: $this->ask('Código de 6 dígitos'));
+    try {
+        $admin->definirCredencial($usuario, $senha, $segredo, $codigo);
+    } catch (PedidoInvalido $erro) {
+        $this->error($erro->getMessage());
+
+        return 1;
+    }
+    $this->info('Credencial gravada. O código conferido ainda vale uma vez no navegador, neste período de 30 segundos.');
+
+    return 0;
+})->purpose('Cria ou troca o usuário, a senha e o TOTP do painel /admin');
 
 Artisan::command('broquel:limpar', function () {
     // Só linhas vencidas há mais de um dia. Nada de cofre, item ou conta.
@@ -85,7 +115,7 @@ Artisan::command('broquel:testar-email {email}', function () {
         Mail::raw("Teste de envio do Broquel.\n\nSe chegou, o SMTP está certo.", function ($mensagem) use ($email): void {
             $mensagem->to($email)->subject('Teste de e-mail do Broquel');
         });
-    } catch (\Throwable $erro) {
+    } catch (Throwable $erro) {
         $this->error('Falhou: '.$erro->getMessage());
 
         return 1;

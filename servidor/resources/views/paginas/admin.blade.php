@@ -4,11 +4,24 @@
   <h1>Admin do Broquel</h1>
   <p class="mudo">Planos, convites e uso. O painel não vê conteúdo de cofre: só contagens e bytes cifrados.</p>
 
-  <div id="mensagem" role="status" aria-live="polite"></div>
+  <div id="mensagem" role="alert" aria-live="assertive"></div>
 
   <section id="fora" class="painel" hidden>
     <h2>Entrar</h2>
-    <p>No servidor, dentro de <code>servidor/</code>, rode <code>php artisan broquel:admin</code> e abra o link que aparecer. Ele vale 10 minutos e uma vez só.</p>
+    <p>Use o usuário e a senha do administrador, e o código do aplicativo autenticador.</p>
+    <form id="formEntrar" method="post" action="/admin" autocomplete="on">
+      <label class="campo" for="usuario"><span>Usuário ou e-mail</span>
+        <input id="usuario" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+      </label>
+      <label class="campo" for="senha"><span>Senha</span>
+        <input id="senha" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <label class="campo" for="codigo"><span>Código autenticador</span>
+        <input id="codigo" name="one-time-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+      </label>
+      <button class="botao botao-principal" type="submit">Entrar</button>
+    </form>
+    <p class="mudo">Se perder o acesso, no servidor rode <code>php artisan broquel:admin</code>. O link vale 10 minutos e uma vez só.</p>
   </section>
 
   <section id="painel" hidden>

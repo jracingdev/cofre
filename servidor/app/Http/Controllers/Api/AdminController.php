@@ -23,24 +23,44 @@ final class AdminController extends Controller
         private readonly Planos $planos,
         private readonly Convites $convites,
         private readonly Auditor $auditor,
-    ) {
-    }
+    ) {}
 
     public function entrar(Request $pedido): JsonResponse
     {
+        if ($pedido->cookies->has(Admin::COOKIE_CSRF)) {
+            $this->admin->exigirCsrf($pedido);
+        }
         $token = $pedido->input('token');
-        if (! is_string($token) || $token === '' || strlen($token) > 100) {
-            throw new PedidoInvalido('link_invalido', 'Link inválido ou vencido. Gere outro no servidor.', 401);
+        if (is_string($token) && $token !== '' && ! $pedido->filled('usuario')) {
+            if (strlen($token) > 100) {
+                throw new PedidoInvalido('link_invalido', 'Link inválido ou vencido. Gere outro no servidor.', 401);
+            }
+            $dados = $this->admin->entrar($token, $pedido);
+        } else {
+            $dados = $this->admin->entrarComCredencial(
+                is_string($pedido->input('usuario')) ? $pedido->input('usuario') : '',
+                is_string($pedido->input('senha')) ? $pedido->input('senha') : '',
+                is_string($pedido->input('codigo')) ? $pedido->input('codigo') : '',
+                $pedido,
+            );
+        }
+        $resposta = response()->json($dados);
+        foreach ($this->admin->cookiesDeSessao($dados['token'], $pedido) as $cookie) {
+            $resposta = $resposta->withCookie($cookie);
         }
 
-        return response()->json($this->admin->entrar($token, $pedido));
+        return $resposta;
     }
 
     public function sair(Request $pedido): JsonResponse
     {
         $this->admin->sair((string) $pedido->attributes->get('admin_sessao'));
+        $resposta = response()->json(['ok' => true]);
+        foreach ($this->admin->cookiesApagados($pedido) as $cookie) {
+            $resposta = $resposta->withCookie($cookie);
+        }
 
-        return response()->json(['ok' => true]);
+        return $resposta;
     }
 
     public function resumo(): JsonResponse

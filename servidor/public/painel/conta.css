@@ -6,7 +6,7 @@
 .painel[hidden] { display: none; }
 .campo { display: block; margin: 0 0 14px; }
 .campo span { display: block; color: var(--mudo); font-size: .9rem; margin-bottom: 6px; }
-.campo input[type="email"], .campo input[type="text"] {
+.campo input[type="email"], .campo input[type="text"], .campo input[type="password"] {
   width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linha);
   background: var(--fundo-2); color: var(--texto); font: inherit;
 }

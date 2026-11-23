@@ -252,7 +252,7 @@ O segredo do TOTP fica no banco, cifrado com a `APP_KEY`. Quem tomar o servidor 
 ## O que ainda não está feito
 
 - Não há DNS, certificado nem VPS criados daqui. Isso é na máquina de produção.
-- Não há fila. O e-mail serve só ao link da conta e sai por SMTP comum ([EMAIL.md](EMAIL.md)). O painel `/admin` só abre com link gerado no servidor ([SAAS.md](SAAS.md)).
+- Não há fila. O e-mail serve só ao link da conta e sai por SMTP comum ([EMAIL.md](EMAIL.md)). O painel `/admin` entra com usuário, senha e TOTP; o link gerado no servidor fica como recuperação ([SAAS.md](SAAS.md)).
 - A cerimônia FIDO2 completa depende de um navegador e de uma chave de verdade. O teste automático confere que uma cerimônia forjada é recusada e que o servidor emite o desafio. O site chama a API de cadastro e de login dessa chave.
 
 ## Camada SaaS (contas, planos e convites)
@@ -266,6 +266,8 @@ php artisan route:cache
 ```
 
 A partir daí cofre novo só é criado com convite (`BROQUEL_CADASTRO=convite`). Os cofres que já existem continuam sem limite. Para gerar um convite: `php artisan broquel:convite`.
+
+O painel `/admin` pede usuário, senha e código TOTP. Na primeira vez, e sempre que for trocar essa credencial: `php artisan broquel:admin-credencial dono@exemplo.com`. O link `php artisan broquel:admin` continua valendo como recuperação, por 10 minutos e uma vez só.
 
 A exclusão de contas roda pelo agendador do Laravel. Crie um cron só do usuário do Broquel (não mexe em nada de outro site):
 

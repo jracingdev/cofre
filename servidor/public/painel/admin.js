@@ -1,7 +1,6 @@
-// Painel /admin. A sessão fica só nesta aba e vale 30 minutos.
+// Painel /admin. A sessão é um cookie seguro desta aba e vale 30 minutos.
 (function () {
   'use strict';
-  var CHAVE = 'broquel.admin';
   var el = function (id) { return document.getElementById(id); };
   var planos = [];
 
@@ -10,15 +9,20 @@
     c.className = texto ? (tipo === 'erro' ? 'erro' : 'aviso') : '';
     c.textContent = texto || '';
   }
-  function token() { try { return sessionStorage.getItem(CHAVE); } catch (e) { return null; } }
-  function guardar(v) { try { if (v) { sessionStorage.setItem(CHAVE, v); } else { sessionStorage.removeItem(CHAVE); } } catch (e) {} }
+  function csrf() {
+    var partes = document.cookie ? document.cookie.split('; ') : [];
+    for (var i = 0; i < partes.length; i++) {
+      if (partes[i].indexOf('broquel_admin_csrf=') === 0) {
+        return decodeURIComponent(partes[i].slice('broquel_admin_csrf='.length));
+      }
+    }
+    return '';
+  }
 
   function api(metodo, caminho, corpo) {
-    var h = { 'Accept': 'application/json' };
+    var h = { 'Accept': 'application/json', 'X-Broquel-Admin-Csrf': csrf() };
     if (corpo) { h['Content-Type'] = 'application/json'; }
-    var t = token();
-    if (t) { h['Authorization'] = 'Bearer ' + t; }
-    return fetch('/v1' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, credentials: 'omit', cache: 'no-store' })
+    return fetch('/v1' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (d) {
           if (!r.ok) { var e = new Error(d.mensagem || 'Não foi possível concluir.'); e.status = r.status; throw e; }
@@ -37,8 +41,13 @@
     return s;
   }
 
-  function sair401(e) { if (e.status === 401) { guardar(null); mostrarFora(); return; } aviso(e.message, 'erro'); }
-  function mostrarFora() { el('fora').hidden = false; el('painel').hidden = true; }
+  function sair401(e) { if (e.status === 401) { mostrarFora(); return; } aviso(e.message, 'erro'); }
+  function mostrarFora() {
+    el('fora').hidden = false;
+    el('painel').hidden = true;
+    var usuario = el('usuario');
+    if (usuario) { usuario.focus(); }
+  }
 
   function carregar() {
     return api('GET', '/admin/resumo').then(function (r) {
@@ -98,17 +107,32 @@
   });
   el('atualizar').addEventListener('click', function () { aviso(''); carregar(); });
   el('sair').addEventListener('click', function () {
-    api('POST', '/admin/sair').catch(function () {}).then(function () { guardar(null); mostrarFora(); });
+    api('POST', '/admin/sair').catch(function () {}).then(function () { mostrarFora(); });
+  });
+  el('formEntrar').addEventListener('submit', function (evento) {
+    evento.preventDefault();
+    aviso('');
+    api('POST', '/admin/entrar', {
+      usuario: el('usuario').value,
+      senha: el('senha').value,
+      codigo: el('codigo').value.trim()
+    }).then(function () {
+      el('senha').value = '';
+      el('codigo').value = '';
+      return carregar();
+    }).catch(function (e) {
+      aviso(e.message, 'erro');
+      if (e.status === 401 && /[Cc]ódigo/.test(e.message)) { el('codigo').focus(); }
+      else { el('usuario').focus(); }
+    });
   });
 
   var hash = window.location.hash;
   if (hash.indexOf('#t=') === 0) {
     var t = hash.slice(3);
     history.replaceState(null, '', window.location.pathname);
-    api('POST', '/admin/entrar', { token: t }).then(function (r) { guardar(r.token); return carregar(); }).catch(function (e) { aviso(e.message, 'erro'); mostrarFora(); });
-  } else if (token()) {
-    carregar();
+    api('POST', '/admin/entrar', { token: t }).then(function () { return carregar(); }).catch(function (e) { aviso(e.message, 'erro'); mostrarFora(); });
   } else {
-    mostrarFora();
+    carregar().catch(function () { mostrarFora(); });
   }
 })();

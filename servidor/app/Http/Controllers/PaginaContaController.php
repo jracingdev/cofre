@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Servicos\Admin;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /** Páginas da conta do SaaS: "Minha conta", termos de uso e política de privacidade. */
@@ -18,9 +20,10 @@ final class PaginaContaController extends Controller
         return $this->pagina('paginas.conta', 'noindex, nofollow', true);
     }
 
-    public function admin(): Response
+    public function admin(Request $pedido): Response
     {
-        return $this->pagina('paginas.admin', 'noindex, nofollow', true, 'painel/admin.js');
+        return $this->pagina('paginas.admin', 'noindex, nofollow', true, 'painel/admin.js')
+            ->withCookie(app(Admin::class)->cookieCsrf($pedido));
     }
 
     public function termos(): Response
