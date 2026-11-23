@@ -9,6 +9,8 @@ use Broquel\Cripto\Cofre;
 use Broquel\Cripto\Sessao;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use OTPHP\TOTP;
 use Tests\TestCase;
 
 final class SincronizacaoTest extends TestCase
@@ -177,7 +179,11 @@ final class SincronizacaoTest extends TestCase
     {
         [$id, $token, $cripto] = $this->entrar();
         $inicio = $this->comToken($token)->postJson('/v1/totp/iniciar')->assertOk()->json();
-        $codigo = \OTPHP\TOTP::create($inicio['segredo'])->now();
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $inicio['segredo']);
+        $this->assertStringContainsString('algorithm=SHA1', $inicio['uri']);
+        $this->assertStringContainsString('digits=6', $inicio['uri']);
+        $this->assertStringContainsString('period=30', $inicio['uri']);
+        $codigo = TOTP::create($inicio['segredo'])->now();
         $recuperacao = $this->comToken($token)->postJson('/v1/totp/confirmar', ['codigo' => $codigo])
             ->assertOk()
             ->json('codigos_recuperacao');
@@ -203,7 +209,7 @@ final class SincronizacaoTest extends TestCase
             ->assertStatus(401);
 
         $this->travel(31)->seconds();
-        $novo = \OTPHP\TOTP::create($inicio['segredo'])->at(now()->getTimestamp());
+        $novo = TOTP::create($inicio['segredo'])->at(now()->getTimestamp());
         $pre = $this->preToken($id, $cripto);
         $this->withToken($pre['pre_token'])->postJson('/v1/auth/totp', ['codigo' => $novo])
             ->assertOk()
@@ -221,7 +227,7 @@ final class SincronizacaoTest extends TestCase
 
         // Muitos códigos errados no mesmo cofre, de qualquer endereço, travam por um tempo.
         config(['broquel.limite_auth' => 1000]);
-        \Illuminate\Support\Facades\RateLimiter::clear('segundo_fator:'.$id);
+        RateLimiter::clear('segundo_fator:'.$id);
         for ($i = 0; $i < 10; $i++) {
             $errado = $this->preToken($id, $cripto);
             $this->withToken($errado['pre_token'])->postJson('/v1/auth/totp', ['codigo' => '000000'])->assertStatus(401);

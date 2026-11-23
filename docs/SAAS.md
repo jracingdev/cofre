@@ -35,7 +35,7 @@ Para criar ou trocar a credencial, no servidor, dentro de `servidor/`:
 php artisan broquel:admin-credencial dono@exemplo.com
 ```
 
-O comando pede a senha duas vezes, mostra o segredo TOTP uma vez e só grava depois de um código válido. Se perder o celular do autenticador, rode o comando de novo.
+O comando pede a senha duas vezes, mostra o segredo TOTP (32 caracteres, 160 bits) e a URI `otpauth` uma vez, e só grava depois de um código válido. Segredos antigos, maiores, continuam sendo aceitos. Se perder o celular do autenticador, rode o comando de novo.
 
 O link de recuperação continua: `php artisan broquel:admin` mostra `https://.../admin#t=...`, válido por 10 minutos e uma vez só. No painel dá para ver cofres, contas, uso e planos, gerar e encerrar convites, mudar plano e validade e pôr um cofre em somente leitura.
 

@@ -11,9 +11,7 @@ use OTPHP\TOTP;
 
 final class Fatores
 {
-    public function __construct(private readonly Tokens $tokens)
-    {
-    }
+    public function __construct(private readonly Tokens $tokens) {}
 
     /** @return list<string> */
     public function metodos(string $cofreId): array
@@ -40,13 +38,11 @@ final class Fatores
         if (DB::table('totps')->where('cofre_id', $cofre->id)->whereNotNull('confirmado_em')->exists()) {
             throw new PedidoInvalido('totp_ativo', 'O TOTP já está ligado. Desligue com um código antes de gerar outro.', 409);
         }
-        $totp = TOTP::create();
-        $totp->setLabel('Broquel');
-        $totp->setIssuer('Broquel');
+        $segredo = TotpPadrao::gerar();
         DB::table('totps')->updateOrInsert(
             ['cofre_id' => $cofre->id],
             [
-                'segredo_cifrado' => encrypt($totp->getSecret()),
+                'segredo_cifrado' => encrypt($segredo),
                 'confirmado_em' => null,
                 'ultimo_passo' => null,
                 'created_at' => now(),
@@ -55,8 +51,8 @@ final class Fatores
         );
 
         return [
-            'segredo' => $totp->getSecret(),
-            'uri' => $totp->getProvisioningUri(),
+            'segredo' => $segredo,
+            'uri' => TotpPadrao::uri('Broquel', $segredo),
         ];
     }
 

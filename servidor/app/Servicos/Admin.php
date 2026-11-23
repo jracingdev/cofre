@@ -108,16 +108,12 @@ final class Admin
 
     public function gerarSegredoTotp(): string
     {
-        return TOTP::generate()->getSecret();
+        return TotpPadrao::gerar();
     }
 
     public function uriTotp(string $usuario, string $segredo): string
     {
-        $totp = TOTP::create($segredo);
-        $totp->setLabel($usuario);
-        $totp->setIssuer('Broquel');
-
-        return $totp->getProvisioningUri();
+        return TotpPadrao::uri($usuario, $segredo);
     }
 
     /** @return array{token: string, expira_em: string} */
