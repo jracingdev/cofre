@@ -11,7 +11,7 @@ A camada SaaS fica ao lado do cofre. Nenhuma tabela antiga mudou, o formato do c
 | Planos e limites | tabelas `planos` e `cofre_planos` | Itens, espaço (bytes cifrados) e aparelhos. Cofre sem linha em `cofre_planos` (os que já existiam) fica no plano `ilimitado`. |
 | Uso | `GET /v1/plano` (token do cofre) | Plano, validade, somente leitura e uso atual, para o app mostrar "x de y". |
 | Contas | `/v1/conta/*` e página `/conta` | Login por link mágico no e-mail. Guarda e-mail, aceite dos termos e cofres ligados. |
-| Ligar cofre à conta | `POST /v1/cofre/conta` (token do cofre) | Manda o link para o e-mail; ao abrir o link, o cofre fica ligado à conta. |
+| Ligar cofre à conta | `POST /v1/cofre/conta` (token do cofre) | Manda o link para o e-mail e devolve um código de 6 números, que só aparece no cofre aberto. A página do link pede esse código antes de ligar (5 erros queimam o link). Quem recebe o e-mail por engano não liga o cofre. |
 | Exclusão | `DELETE /v1/conta` + `broquel:excluir-contas` | Agenda para 7 dias; o agendador apaga conta, cofres, itens, sessões e fatores. Dá para desistir antes. |
 | Cobrança | `POST /v1/cobranca/webhook` | Eventos assinados com HMAC. Pagamento confirmado define plano e validade. Vencido além da carência (`BROQUEL_CARENCIA_DIAS`, padrão 7) vira somente leitura. Nada é apagado por falta de pagamento. |
 | Textos legais | `/termos` e `/privacidade` | Rascunho com base na LGPD. Revise com um advogado antes de cobrar. |

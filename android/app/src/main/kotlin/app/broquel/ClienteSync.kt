@@ -79,9 +79,13 @@ class ClienteSync(urlBase: String, pins: List<String>) {
         }
     }
 
-    /** Manda o link de confirmação para o e-mail; ao abrir, o cofre fica ligado à conta. A conta não abre o cofre. */
-    fun ligarConta(token: String, email: String) {
-        enviar("POST", "/v1/cofre/conta", JSONObject().put("email", email), token)
+    /**
+     * Manda o link de confirmação para o e-mail. Devolve o código que a página do link vai pedir
+     * (null num servidor antigo). O código só aparece aqui: quem recebe o e-mail por engano não liga o cofre.
+     */
+    fun ligarConta(token: String, email: String): String? {
+        val resposta = enviar("POST", "/v1/cofre/conta", JSONObject().put("email", email), token)
+        return resposta.optString("codigo", "").takeIf { Regex("^\\d{3} \\d{3}$").matches(it) }
     }
 
     fun gravarItem(token: String, itemId: String, base: Int, blob: ByteArray): JSONObject {

@@ -49,3 +49,19 @@ O servidor continua sem a senha mestra, sem a chave do cofre e sem o conteúdo. 
 | Média | Nome do cofre editado nos dois lados: o site tratava o item como login e toda sincronização seguinte falhava; o Android criava um login vazio. | Vale a edição mais recente. Teste no site cobre os dois sentidos. |
 | Baixa | O Sair fazia login de novo, pedindo o código TOTP outra vez, e não funcionava sem rede. Ao sair, a chave biométrica ficava no Keystore. | O Sair reaproveita o token da sincronização. Sem servidor, oferece apagar só deste aparelho. A chave biométrica é apagada. |
 | Baixa | A senha do item aparecia em claro no editor. A cópia não era marcada como sensível. | Senha escondida por padrão, com Mostrar. No Android 13+, a cópia é marcada como sensível. |
+
+## Revisão de 2026-12-21 (camada SaaS e dependências)
+
+Leitura do que entrou depois da etapa 5: contas, convites, planos, painel `/admin` e cobrança pelo Asaas.
+
+| Gravidade | Achado | Correção |
+| --- | --- | --- |
+| Alta | O `composer audit` do servidor apontava 77 avisos em 16 pacotes publicados depois do último commit. Entre eles, negação de serviço por JSON montado no Laravel, e `spomky-labs/cbor-php` e `pki-framework`, que o FIDO2 usa para ler o que vem do navegador. O próximo push deixaria o CI vermelho. | `composer update` dentro das mesmas versões maiores (Laravel 12.77, Symfony 7.4.27, Guzzle 7.19, cbor-php 3.5, webauthn-lib 5.3.19). Testes passam e o `composer audit` volta limpo. |
+| Média | Avisos novos só apareciam quando alguém fazia commit. | Workflow `Auditoria semanal`, toda segunda, roda os audits de PHP, npm e Android. Fica fora do workflow `Testes` para não mexer no `versionCode`. |
+| Média | Um pagamento antigo pago com atraso, chegando depois do mais novo, puxava a validade do plano para trás. | A validade só avança. O mesmo vale para o próximo vencimento da assinatura. |
+| Média | Pagamento de uma assinatura que o Broquel não criou caía na assinatura ativa da conta e estendia o plano. | Se o evento traz uma assinatura, ela precisa ser desta conta e conhecida pelo servidor. Senão o evento é ignorado. |
+| Baixa | O link de pagamento vindo do webhook ia direto para o `href` do painel. Um evento forjado poderia plantar `javascript:` ou outro site. | O servidor só guarda `https` de domínio `asaas.com`. O painel ainda confere `https://` antes de criar o link. |
+| Baixa | `PAYMENT_RECEIVED_IN_CASH` marcava o pagamento como confirmado, mas não liberava o plano. Um evento seguinte do mesmo pagamento era tratado como repetido. | Dinheiro em mãos libera o plano como os outros pagamentos. |
+| Baixa | `scripts/auditar.sh` não conferia a extensão. | Passou a conferir. |
+
+| Alta | Ligar o cofre à conta dependia só de quem clicava no link do e-mail. Com o e-mail digitado errado, o dono desse endereço passava a mandar na conta, e a exclusão da conta apagava o cofre em 7 dias. | `POST /v1/cofre/conta` devolve um código de 6 números que só aparece no cofre aberto (site, extensão 1.0.1 e Android). A página do link pede o código; sem ele nada é criado nem ligado, e 5 erros queimam o link. O código não vai no e-mail. |

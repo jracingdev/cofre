@@ -101,11 +101,28 @@ final class SaasTest extends TestCase
         $this->postJson('/v1/conta/entrar', ['token' => $this->capturarLink(), 'aceito_termos' => true])->assertOk();
         $this->postJson('/v1/conta/link', ['email' => 'invalido'])->assertStatus(422)->assertJsonPath('erro', 'email_invalido');
 
-        $this->withToken($token)->postJson('/v1/cofre/conta', ['email' => 'Cliente@Exemplo.com'])->assertStatus(202);
+        $codigo = $this->withToken($token)->postJson('/v1/cofre/conta', ['email' => 'Cliente@Exemplo.com'])
+            ->assertStatus(202)->json('codigo');
+        $this->assertMatchesRegularExpression('/^\d{3} \d{3}$/', $codigo);
         $link = $this->capturarLink();
-        $this->postJson('/v1/conta/entrar', ['token' => $link])->assertStatus(422)->assertJsonPath('erro', 'termos_pendentes');
-        $sessao = $this->postJson('/v1/conta/entrar', ['token' => $link, 'aceito_termos' => true])->assertOk()->json();
-        $this->postJson('/v1/conta/entrar', ['token' => $link, 'aceito_termos' => true])->assertStatus(401);
+        // Quem só tem o link (e-mail digitado errado) não liga o cofre.
+        $this->postJson('/v1/conta/entrar', ['token' => $link, 'aceito_termos' => true])->assertStatus(422)->assertJsonPath('erro', 'codigo_necessario');
+        $errado = $codigo === '000 000' ? '111111' : '000000';
+        $this->postJson('/v1/conta/entrar', ['token' => $link, 'aceito_termos' => true, 'codigo' => $errado])->assertStatus(422)->assertJsonPath('erro', 'codigo_invalido');
+        $this->assertSame(0, DB::table('contas')->where('email', 'cliente@exemplo.com')->count());
+        $this->postJson('/v1/conta/entrar', ['token' => $link, 'codigo' => $codigo])->assertStatus(422)->assertJsonPath('erro', 'termos_pendentes');
+        $sessao = $this->postJson('/v1/conta/entrar', ['token' => $link, 'aceito_termos' => true, 'codigo' => str_replace(' ', '', $codigo)])->assertOk()->json();
+        $this->postJson('/v1/conta/entrar', ['token' => $link, 'aceito_termos' => true, 'codigo' => $codigo])->assertStatus(401);
+
+        // Cinco erros queimam o link, mesmo que o sexto palpite seja o certo.
+        $outro = $this->withToken($token)->postJson('/v1/cofre/conta', ['email' => 'estranho@exemplo.com'])->json('codigo');
+        $linkOutro = $this->capturarLink();
+        for ($i = 0; $i < 4; $i++) {
+            $this->postJson('/v1/conta/entrar', ['token' => $linkOutro, 'aceito_termos' => true, 'codigo' => $outro === '000 000' ? '111111' : '000000'])->assertStatus(422);
+        }
+        $this->postJson('/v1/conta/entrar', ['token' => $linkOutro, 'aceito_termos' => true, 'codigo' => $outro === '000 000' ? '111111' : '000000'])->assertStatus(401);
+        $this->postJson('/v1/conta/entrar', ['token' => $linkOutro, 'aceito_termos' => true, 'codigo' => $outro])->assertStatus(401);
+        $this->assertSame(0, DB::table('contas')->where('email', 'estranho@exemplo.com')->count());
 
         // O token da conta não abre o cofre, e o do cofre não abre a conta.
         $this->withToken($sessao['token'])->getJson('/v1/itens')->assertStatus(401);
@@ -167,8 +184,8 @@ final class SaasTest extends TestCase
         [$id, $token] = $this->entrar();
         $this->postJson('/v1/cobranca/webhook', [])->assertStatus(404);
         config(['broquel.cobranca_segredo' => 'segredo-de-teste']);
-        $this->withToken($token)->postJson('/v1/cofre/conta', ['email' => 'a@b.com'])->assertStatus(202);
-        $conta = $this->postJson('/v1/conta/entrar', ['token' => $this->capturarLink(), 'aceito_termos' => true])->json('conta_id');
+        $codigo = $this->withToken($token)->postJson('/v1/cofre/conta', ['email' => 'a@b.com'])->assertStatus(202)->json('codigo');
+        $conta = $this->postJson('/v1/conta/entrar', ['token' => $this->capturarLink(), 'aceito_termos' => true, 'codigo' => $codigo])->json('conta_id');
 
         $corpo = json_encode([
             'evento_id' => 'pg_1', 'tipo' => 'pagamento_confirmado', 'conta_id' => $conta,

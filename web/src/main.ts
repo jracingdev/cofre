@@ -333,8 +333,10 @@ async function ligarConta(): Promise<void> {
     return;
   }
   await ocupado(async () => {
-    await cliente.ligarConta(token, email);
-    vista.aviso = `Enviamos um link para ${email}. Abra-o para confirmar e ligar este cofre à conta.`;
+    const codigo = await cliente.ligarConta(token, email);
+    vista.aviso = codigo
+      ? `Enviamos um link para ${email}. Ao abrir, digite o código ${codigo}. Ele só aparece aqui: sem ele, ninguém liga este cofre.`
+      : `Enviamos um link para ${email}. Abra-o para confirmar e ligar este cofre à conta.`;
   });
 }
 

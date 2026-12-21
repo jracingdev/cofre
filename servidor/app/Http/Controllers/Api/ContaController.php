@@ -33,9 +33,10 @@ final class ContaController extends Controller
     {
         /** @var CofreRegistro $cofre */
         $cofre = $pedido->attributes->get('cofre');
-        $this->contas->enviarLink(Contas::email($pedido->input('email')), 'vincular', $cofre->id, $pedido);
+        $codigo = $this->contas->enviarLink(Contas::email($pedido->input('email')), 'vincular', $cofre->id, $pedido);
 
-        return response()->json(['enviado' => true], 202);
+        // O código fica só na tela do cofre. A página do link pede esse código antes de ligar.
+        return response()->json(['enviado' => true, 'codigo' => $codigo], 202);
     }
 
     public function entrar(Request $pedido): JsonResponse
@@ -45,7 +46,12 @@ final class ContaController extends Controller
             throw new PedidoInvalido('link_invalido', 'Link inválido ou vencido. Peça outro.', 401);
         }
 
-        return response()->json($this->contas->entrar($token, $pedido->boolean('aceito_termos'), $pedido));
+        $codigo = $pedido->input('codigo');
+        if ($codigo !== null && (! is_string($codigo) || strlen($codigo) > 20)) {
+            throw new PedidoInvalido('codigo_invalido', 'Código errado.', 422);
+        }
+
+        return response()->json($this->contas->entrar($token, $pedido->boolean('aceito_termos'), $pedido, $codigo));
     }
 
     public function mostrar(Request $pedido): JsonResponse

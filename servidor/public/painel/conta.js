@@ -111,13 +111,21 @@
 
   el('continuar').addEventListener('click', function () {
     el('continuar').disabled = true;
-    api('POST', '/conta/entrar', { token: linkToken, aceito_termos: el('aceito').checked }).then(function (r) {
+    var corpo = { token: linkToken, aceito_termos: el('aceito').checked };
+    if (!el('codigoBloco').hidden) { corpo.codigo = el('codigo').value.replace(/\D/g, ''); }
+    api('POST', '/conta/entrar', corpo).then(function (r) {
       guardar(r.token);
       linkToken = null;
       aviso('');
       return carregar();
     }).catch(function (erro) {
       if (erro.codigo === 'termos_pendentes') { aviso('Para criar a conta, marque o aceite dos termos.', 'erro'); return; }
+      if (erro.codigo === 'codigo_necessario' || erro.codigo === 'codigo_invalido') {
+        el('codigoBloco').hidden = false;
+        aviso(erro.message, 'erro');
+        el('codigo').focus();
+        return;
+      }
       aviso(erro.message, 'erro');
       mostrar('pedir');
     }).then(function () { el('continuar').disabled = false; });

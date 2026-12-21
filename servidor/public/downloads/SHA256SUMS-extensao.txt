@@ -1,2 +1,2 @@
-a00637077b4f2fb5b29724f0e6b70fcfe06ab9fdea819e31bccadd8904dbcba1  broquel-extensao-chrome.zip
-8b1d5cc2f432ab106f6fe3305fb5be2a8e71493a3f28afeb6600fd7f350345c9  broquel-extensao-firefox.zip
+e1c2736ae638f1b2db27053ffdef15acacd7d16a92718f14657d16d92edd5f10  broquel-extensao-chrome.zip
+24e62c0152930d646ea4d58455933e8dc52dee1829dd6a346259cb750f626a6c  broquel-extensao-firefox.zip

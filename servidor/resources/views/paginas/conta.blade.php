@@ -15,6 +15,10 @@
 
   <section id="confirmar" class="painel" hidden>
     <h2>Confirmar acesso</h2>
+    <div id="codigoBloco" hidden>
+      <p>Para ligar o cofre a esta conta, digite o código de 6 números que apareceu no cofre quando você pediu <strong>Ligar à conta</strong>. Se você não pediu isso, feche esta página.</p>
+      <label class="campo"><span>Código do cofre</span><input id="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></label>
+    </div>
     <label class="marcar"><input id="aceito" type="checkbox"> <span>Li e aceito os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a> (versão {{ $versao }}).</span></label>
     <button id="continuar" class="botao botao-principal" type="button">Continuar</button>
   </section>

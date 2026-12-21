@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
  */
 final class Assinaturas
 {
+    /** Eventos do Asaas que confirmam o pagamento. Dinheiro em mãos também conta. */
+    private const PAGO = ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED', 'PAYMENT_RECEIVED_IN_CASH'];
+
     public function __construct(
         private readonly Asaas $asaas,
         private readonly Cobranca $cobranca,
@@ -208,7 +211,7 @@ final class Assinaturas
         $jaPago = is_array($pagamento) && $this->jaConfirmado((string) ($pagamento['id'] ?? ''));
         $this->registrarPagamentoDoEvento($pagamento, $contaId, $nome);
 
-        if (in_array($nome, ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'], true) && is_array($pagamento)) {
+        if (in_array($nome, self::PAGO, true) && is_array($pagamento)) {
             if ($jaPago) {
                 $this->marcarEvento($eventoId, 'pagamento_confirmado', $contaId, 'repetido');
 
@@ -268,10 +271,14 @@ final class Assinaturas
             'pago_em' => now(),
             'updated_at' => now(),
         ]);
-        DB::table('assinaturas')->where('id', $assinatura->id)->update([
-            'proximo_vencimento' => $ate,
-            'updated_at' => now(),
-        ]);
+        // Pagamento atrasado de uma cobrança antiga não puxa o vencimento para trás.
+        $atual = $assinatura->proximo_vencimento === null ? null : Carbon::parse($assinatura->proximo_vencimento);
+        if ($atual === null || $ate->greaterThan($atual)) {
+            DB::table('assinaturas')->where('id', $assinatura->id)->update([
+                'proximo_vencimento' => $ate,
+                'updated_at' => now(),
+            ]);
+        }
 
         return [
             'evento_id' => $eventoId,
@@ -313,10 +320,8 @@ final class Assinaturas
     private function assinaturaPorAsaas(string $asaasId, string $contaId): ?object
     {
         if ($asaasId !== '') {
-            $linha = DB::table('assinaturas')->where('asaas_assinatura_id', $asaasId)->first();
-            if ($linha !== null) {
-                return $linha;
-            }
+            // Assinatura que o Broquel não criou (ou de outra conta) não estende plano nenhum.
+            return DB::table('assinaturas')->where('asaas_assinatura_id', $asaasId)->where('conta_id', $contaId)->first();
         }
 
         return DB::table('assinaturas')->where('conta_id', $contaId)->where('status', 'ativa')->first();
@@ -337,7 +342,7 @@ final class Assinaturas
         $assinatura = $this->assinaturaPorAsaas((string) ($pagamento['subscription'] ?? ''), $contaId);
         $valor = (int) round(((float) ($pagamento['value'] ?? 0)) * 100);
         $vencimento = is_string($pagamento['dueDate'] ?? null) ? $pagamento['dueDate'] : null;
-        $link = is_string($pagamento['invoiceUrl'] ?? null) ? substr($pagamento['invoiceUrl'], 0, 500) : null;
+        $link = self::linkSeguro($pagamento['invoiceUrl'] ?? null);
         $this->guardarPagamento($assinatura->id ?? null, $contaId, $pagamento['id'], $valor, $status, $vencimento, $link);
         if ($link !== null && $assinatura !== null && in_array($status, ['pendente', 'vencido'], true)) {
             DB::table('assinaturas')->where('id', $assinatura->id)->update(['link_pagamento' => $link, 'updated_at' => now()]);
@@ -399,9 +404,26 @@ final class Assinaturas
             }
             $escolhida ??= $cobranca;
         }
-        $link = is_array($escolhida) ? ($escolhida['invoiceUrl'] ?? null) : null;
+        return self::linkSeguro(is_array($escolhida) ? ($escolhida['invoiceUrl'] ?? null) : null);
+    }
 
-        return is_string($link) && $link !== '' ? substr($link, 0, 500) : null;
+    /**
+     * O link vai parar num <a href> do painel. Só passa https de um domínio do Asaas,
+     * para um evento forjado não plantar javascript: nem mandar o cliente para outro site.
+     */
+    public static function linkSeguro(mixed $link): ?string
+    {
+        if (! is_string($link) || $link === '' || strlen($link) > 500) {
+            return null;
+        }
+        $partes = parse_url($link);
+        $host = is_array($partes) ? strtolower((string) ($partes['host'] ?? '')) : '';
+        if (! is_array($partes) || ($partes['scheme'] ?? '') !== 'https' || isset($partes['user']) || isset($partes['port'])
+            || ($host !== 'asaas.com' && ! str_ends_with($host, '.asaas.com'))) {
+            return null;
+        }
+
+        return $link;
     }
 
     private function marcarEvento(string $eventoId, string $tipo, ?string $contaId, string $resultado): void

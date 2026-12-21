@@ -195,9 +195,9 @@
           }).catch(sair401);
         }));
       }
-      if (c.assinatura && c.assinatura.link) {
+      if (c.assinatura && typeof c.assinatura.link === 'string' && c.assinatura.link.indexOf('https://') === 0) {
         td.appendChild(document.createTextNode(' '));
-        var a = document.createElement('a'); a.href = c.assinatura.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir link';
+        var a = document.createElement('a'); a.href = c.assinatura.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Abrir link';
         td.appendChild(a);
       }
       tb.appendChild(tr);
