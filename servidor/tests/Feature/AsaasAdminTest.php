@@ -163,6 +163,55 @@ final class AsaasAdminTest extends TestCase
         $this->assertSame('vencido', DB::table('pagamentos')->where('asaas_pagamento_id', 'pay_8')->value('status'));
     }
 
+    public function test_webhook_nao_encurta_plano_nem_aceita_link_ou_assinatura_estranha(): void
+    {
+        config(['broquel.asaas_webhook_token' => 'token-de-webhook-com-32-caracteres-ok']);
+        $cabecalho = ['asaas-access-token' => 'token-de-webhook-com-32-caracteres-ok'];
+        $conta = $this->conta();
+        $cofre = str_repeat('ef', 16);
+        DB::table('cofres')->insert([
+            'id' => $cofre, 'cabecalho_b64' => 'x', 'chave_publica' => str_repeat('0', 64),
+            'restringir_ip' => false, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('conta_cofres')->insert(['conta_id' => $conta, 'cofre_id' => $cofre, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('assinaturas')->insert([
+            'id' => (string) Str::uuid(), 'conta_id' => $conta, 'plano_id' => 'completo', 'ciclo' => 'mensal',
+            'asaas_cliente_id' => 'cus_2', 'asaas_assinatura_id' => 'sub_2', 'status' => 'ativa',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $evento = fn (string $id, string $pagamento, string $vencimento, string $assinatura = 'sub_2', string $link = 'https://www.asaas.com/i/x', string $nome = 'PAYMENT_RECEIVED') => [
+            'id' => $id, 'event' => $nome,
+            'payment' => [
+                'id' => $pagamento, 'subscription' => $assinatura, 'externalReference' => $conta,
+                'value' => 19.9, 'dueDate' => $vencimento, 'invoiceUrl' => $link,
+            ],
+        ];
+
+        // Dinheiro em mãos conta como pago.
+        $this->postJson('/v1/cobranca/asaas', $evento('e1', 'p_novo', '2027-03-01', nome: 'PAYMENT_RECEIVED_IN_CASH'), $cabecalho)
+            ->assertOk()->assertJsonPath('resultado', 'aplicado');
+        $validade = DB::table('cofre_planos')->where('cofre_id', $cofre)->value('valido_ate');
+        $this->assertStringStartsWith('2027-04-01', (string) $validade);
+
+        // Cobrança antiga paga depois não puxa a validade para trás.
+        $this->postJson('/v1/cobranca/asaas', $evento('e2', 'p_velho', '2027-01-01'), $cabecalho)
+            ->assertOk()->assertJsonPath('resultado', 'aplicado');
+        $this->assertSame($validade, DB::table('cofre_planos')->where('cofre_id', $cofre)->value('valido_ate'));
+
+        // Assinatura que o Broquel não criou não estende o plano.
+        $this->postJson('/v1/cobranca/asaas', $evento('e3', 'p_outra', '2028-01-01', 'sub_desconhecida'), $cabecalho)
+            ->assertOk()->assertJsonPath('resultado', 'ignorado');
+        $this->assertSame($validade, DB::table('cofre_planos')->where('cofre_id', $cofre)->value('valido_ate'));
+
+        // Link que não é https do Asaas não chega ao painel.
+        $this->postJson('/v1/cobranca/asaas', $evento('e4', 'p_link', '2027-05-01', link: 'javascript:alert(1)', nome: 'PAYMENT_CREATED'), $cabecalho)
+            ->assertOk();
+        $this->assertNull(DB::table('pagamentos')->where('asaas_pagamento_id', 'p_link')->value('link'));
+        $this->assertNull(\App\Servicos\Assinaturas::linkSeguro('https://asaas.com.evil.example/i/1'));
+        $this->assertNull(\App\Servicos\Assinaturas::linkSeguro('http://www.asaas.com/i/1'));
+        $this->assertSame('https://sandbox.asaas.com/i/1', \App\Servicos\Assinaturas::linkSeguro('https://sandbox.asaas.com/i/1'));
+    }
+
     private function sessao(): string
     {
         $link = app(Admin::class)->novoLink();

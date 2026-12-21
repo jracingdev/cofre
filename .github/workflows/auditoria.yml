@@ -1,0 +1,40 @@
+name: Auditoria semanal
+
+# Avisos de segurança novos aparecem sem commit nenhum. Toda segunda de manhã (horário de Brasília)
+# este workflow confere as dependências que vão para produção e fica vermelho se houver aviso.
+# Fica separado do "Testes" para não gastar o número de execução que vira versionCode do APK.
+on:
+  schedule:
+    - cron: "0 10 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencias:
+    name: Dependências de produção
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: sodium, intl, mbstring, gmp
+          coverage: none
+      - name: PHP (biblioteca e servidor)
+        run: |
+          composer audit --no-interaction --locked --working-dir=php
+          composer audit --no-interaction --locked --working-dir=servidor
+      - name: JavaScript
+        if: ${{ !cancelled() }}
+        run: |
+          npm audit --omit=dev --prefix packages/cripto
+          npm audit --omit=dev --prefix web
+          npm audit --omit=dev --prefix extensao
+      - name: Android
+        if: ${{ !cancelled() }}
+        run: python3 scripts/auditar-gradle.py

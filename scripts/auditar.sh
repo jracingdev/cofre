@@ -15,4 +15,7 @@ npm audit --omit=dev
 cd "$raiz/web"
 npm audit --omit=dev
 
+cd "$raiz/extensao"
+npm audit --omit=dev
+
 python3 "$raiz/scripts/auditar-gradle.py"

@@ -64,7 +64,14 @@ final class Cobranca
                     throw new PedidoInvalido('formato_invalido', 'Data de validade inválida.');
                 }
                 foreach ($cofres as $cofreId) {
-                    $this->planos->definir((string) $cofreId, $planoId, $validoAte);
+                    // Evento fora de ordem (pagamento antigo depois do novo) não encurta o plano já pago.
+                    $atual = DB::table('cofre_planos')->where('cofre_id', $cofreId)->first();
+                    $ate = $validoAte;
+                    if ($atual !== null && $atual->plano_id === $planoId && $atual->valido_ate !== null
+                        && Carbon::parse($atual->valido_ate)->greaterThan($ate)) {
+                        $ate = Carbon::parse($atual->valido_ate);
+                    }
+                    $this->planos->definir((string) $cofreId, $planoId, $ate);
                 }
             }
             // Cancelamento e atraso não cortam nada na hora: o cofre segue até valido_ate
