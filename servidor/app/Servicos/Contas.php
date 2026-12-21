@@ -40,7 +40,13 @@ final class Contas
      * Manda o link mágico. Os dois criam a conta no primeiro uso (com aceite dos termos);
      * 'vincular' também liga o cofre da sessão à conta. A resposta é igual exista a conta ou não.
      */
-    public function enviarLink(string $email, string $finalidade, ?string $cofreId, Request $pedido): void
+    public const CODIGO_TENTATIVAS = 5;
+
+    /**
+     * @return string|null o código de confirmação, só para 'vincular'. Aparece no cofre aberto,
+     *                     nunca no e-mail: quem recebe o link por engano não liga o cofre de ninguém.
+     */
+    public function enviarLink(string $email, string $finalidade, ?string $cofreId, Request $pedido): ?string
     {
         $recentes = DB::table('conta_links')->where('email', $email)
             ->where('created_at', '>=', now()->subHour())->count();
@@ -53,14 +59,16 @@ final class Contas
             && ! DB::table('contas')->where('email', $email)->exists()) {
             $this->auditor->registrar(null, 'conta.link', 'sem_conta', $pedido);
 
-            return;
+            return null;
         }
+        $codigo = $finalidade === 'vincular' ? sprintf('%06d', random_int(0, 999_999)) : null;
         $token = $this->tokens->novo();
         DB::table('conta_links')->insert([
             'email' => $email,
             'token_hash' => $this->tokens->hash($token),
             'finalidade' => $finalidade,
             'cofre_id' => $cofreId,
+            'codigo_hash' => $codigo === null ? null : self::hashCodigo($codigo),
             'expira_em' => now()->addMinutes((int) config('broquel.conta_link_minutos')),
             'created_at' => now(),
             'updated_at' => now(),
@@ -77,16 +85,25 @@ final class Contas
             }
         });
         $this->auditor->registrar($cofreId, 'conta.link', $finalidade, $pedido);
+
+        return $codigo === null ? null : substr($codigo, 0, 3).' '.substr($codigo, 3);
+    }
+
+    private static function hashCodigo(string $codigo): string
+    {
+        return hash('sha256', 'broquel-vincular:'.(preg_replace('/\D/', '', $codigo) ?? ''));
     }
 
     /** @return array{token: string, expira_em: string, conta_id: string} */
-    public function entrar(string $token, bool $aceitouTermos, Request $pedido): array
+    public function entrar(string $token, bool $aceitouTermos, Request $pedido, ?string $codigo = null): array
     {
         $hash = $this->tokens->hash($token);
+        $this->conferirCodigo($hash, $codigo, $pedido);
 
         return DB::transaction(function () use ($hash, $aceitouTermos, $pedido) {
             $link = DB::table('conta_links')->where('token_hash', $hash)->lockForUpdate()->first();
-            if ($link === null || $link->usado_em !== null || now()->greaterThan(Carbon::parse($link->expira_em))) {
+            if ($link === null || $link->usado_em !== null || now()->greaterThan(Carbon::parse($link->expira_em))
+                || ($link->codigo_hash !== null && (int) $link->tentativas >= self::CODIGO_TENTATIVAS)) {
                 throw new PedidoInvalido('link_invalido', 'Link inválido ou vencido. Peça outro.', 401);
             }
             $conta = DB::table('contas')->where('email', $link->email)->first();
@@ -144,6 +161,34 @@ final class Contas
 
             return ['token' => $token, 'expira_em' => $expira->toIso8601String(), 'conta_id' => $id];
         });
+    }
+
+    /**
+     * Fora da transação de propósito: o erro conta como tentativa e a contagem não pode voltar atrás.
+     * Link sem código (finalidade 'entrar', ou pedido antes desta versão) passa direto.
+     */
+    private function conferirCodigo(string $hash, ?string $codigo, Request $pedido): void
+    {
+        $link = DB::table('conta_links')->where('token_hash', $hash)->first();
+        if ($link === null || $link->codigo_hash === null || $link->usado_em !== null) {
+            return;
+        }
+        if ((int) $link->tentativas >= self::CODIGO_TENTATIVAS) {
+            throw new PedidoInvalido('link_invalido', 'Código errado vezes demais. Peça outro link de dentro do cofre.', 401);
+        }
+        if ($codigo === null || trim($codigo) === '') {
+            throw new PedidoInvalido('codigo_necessario', 'Digite o código de 6 números que apareceu no cofre quando você pediu para ligar à conta.', 422);
+        }
+        if (hash_equals((string) $link->codigo_hash, self::hashCodigo($codigo))) {
+            return;
+        }
+        DB::table('conta_links')->where('id', $link->id)->increment('tentativas');
+        $this->auditor->registrar($link->cofre_id, 'conta.codigo', 'errado', $pedido);
+        $restam = self::CODIGO_TENTATIVAS - (int) $link->tentativas - 1;
+        if ($restam <= 0) {
+            throw new PedidoInvalido('link_invalido', 'Código errado vezes demais. Peça outro link de dentro do cofre.', 401);
+        }
+        throw new PedidoInvalido('codigo_invalido', 'Código errado. Restam '.$restam.' tentativas.', 422);
     }
 
     /** @return array<string, mixed> */

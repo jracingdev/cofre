@@ -389,8 +389,9 @@ async function tratarPopup(pedido: Pedido): Promise<unknown> {
       const dados = await lerSessao();
       if (!dados.segredo) throw new Error('Destrave o cofre antes.');
       if (!dados.token) throw new Error('Sincronize antes de ligar o cofre à conta.');
+      let codigo: string | null;
       try {
-        await cliente.ligarConta(dados.token, email);
+        codigo = await cliente.ligarConta(dados.token, email);
       } catch (falha) {
         if (falha instanceof ErroSync && falha.codigo === 'autenticacao_falhou') {
           await chrome.storage.session.remove('token');
@@ -398,7 +399,7 @@ async function tratarPopup(pedido: Pedido): Promise<unknown> {
         }
         throw falha;
       }
-      return { enviado: true };
+      return { enviado: true, codigo };
     }
     case 'gerar':
       return gerarSenha({ nivel: estadoInicial().nivel, comprimento: estadoInicial().comprimento });

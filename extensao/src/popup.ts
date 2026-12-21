@@ -261,8 +261,10 @@ function blocoAjustes(): Node[] {
   const ligar = el('button', { type: 'button', textContent: 'Ligar à conta', disabled: ocupado });
   ligar.addEventListener('click', () => void acao(async () => {
     const email = conta.entrada.value.trim();
-    await pedir<{ enviado: boolean }>({ tipo: 'ligarConta', email });
-    aviso = `Enviamos um link para ${email}. Abra-o para ligar este cofre à conta.`;
+    const { codigo } = await pedir<{ enviado: boolean; codigo: string | null }>({ tipo: 'ligarConta', email });
+    aviso = codigo
+      ? `Enviamos um link para ${email}. Ao abrir, digite o código ${codigo}. Ele só aparece aqui: sem ele, ninguém liga este cofre.`
+      : `Enviamos um link para ${email}. Abra-o para ligar este cofre à conta.`;
   }));
   const sair = el('button', { type: 'button', textContent: 'Desconectar este cofre' });
   sair.addEventListener('click', () => confirmarDesconectar());

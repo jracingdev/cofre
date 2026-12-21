@@ -64,6 +64,4 @@ Leitura do que entrou depois da etapa 5: contas, convites, planos, painel `/admi
 | Baixa | `PAYMENT_RECEIVED_IN_CASH` marcava o pagamento como confirmado, mas não liberava o plano. Um evento seguinte do mesmo pagamento era tratado como repetido. | Dinheiro em mãos libera o plano como os outros pagamentos. |
 | Baixa | `scripts/auditar.sh` não conferia a extensão. | Passou a conferir. |
 
-### Risco que continua aberto
-
-Ligar o cofre à conta depende só de quem clica no link do e-mail. Se a pessoa digitar o e-mail errado e o dono desse endereço clicar, ele passa a mandar na conta, e a exclusão da conta apaga o cofre em 7 dias. Corrigir pede mudança no app, no site e na extensão.
+| Alta | Ligar o cofre à conta dependia só de quem clicava no link do e-mail. Com o e-mail digitado errado, o dono desse endereço passava a mandar na conta, e a exclusão da conta apagava o cofre em 7 dias. | `POST /v1/cofre/conta` devolve um código de 6 números que só aparece no cofre aberto (site, extensão 1.0.1 e Android). A página do link pede o código; sem ele nada é criado nem ligado, e 5 erros queimam o link. O código não vai no e-mail. |

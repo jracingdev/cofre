@@ -576,7 +576,7 @@ class Modelo(aplicacao: Application) : AndroidViewModel(aplicacao) {
             return
         }
         trabalhar {
-            try {
+            val codigo = try {
                 ClienteSync(base, pinsDe(estado.pins)).ligarConta(token, email)
             } catch (erro: ErroRede) {
                 if (erro.codigo == "autenticacao_falhou") {
@@ -585,7 +585,12 @@ class Modelo(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 }
                 throw erro
             }
-            publicar { copy(aviso = "Enviamos um link para $email. Abra-o para ligar este cofre à conta.") }
+            val aviso = if (codigo != null) {
+                "Enviamos um link para $email. Ao abrir, digite o código $codigo. Ele só aparece aqui: sem ele, ninguém liga este cofre."
+            } else {
+                "Enviamos um link para $email. Abra-o para ligar este cofre à conta."
+            }
+            publicar { copy(aviso = aviso) }
         }
     }
 

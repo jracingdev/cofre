@@ -16,7 +16,8 @@ export type ClienteExtra = {
   revogar(token: string, id: string): Promise<void>;
   sair(token: string): Promise<void>;
   usarConvite(codigo: string): void;
-  ligarConta(token: string, email: string): Promise<void>;
+  /** Devolve o código que a página do link vai pedir (null em servidor antigo, que não pede). */
+  ligarConta(token: string, email: string): Promise<string | null>;
   plano(token: string): Promise<PlanoCofre>;
 };
 
@@ -52,8 +53,9 @@ class ClienteHttp implements Transporte, ClienteExtra {
     this.convite = codigo.trim().slice(0, 40);
   }
 
-  ligarConta(token: string, email: string): Promise<void> {
-    return this.enviar('POST', '/cofre/conta', { email }, token).then(() => undefined);
+  ligarConta(token: string, email: string): Promise<string | null> {
+    return this.enviar('POST', '/cofre/conta', { email }, token).then((json) =>
+      typeof json.codigo === 'string' && json.codigo !== '' ? json.codigo : null);
   }
 
   plano(token: string): Promise<PlanoCofre> {
